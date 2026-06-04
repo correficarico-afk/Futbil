@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ZapiaLeague ⚽</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #0a1628;
+      color: #fff;
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #screen-menu, #screen-game, #screen-result {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+    .active { display: flex !important; }
+
+    /* MENU */
+    #screen-menu { gap: 20px; text-align: center; padding: 20px; }
+    #screen-menu h1 {
+      font-size: 2.8rem;
+      background: linear-gradient(135deg, #FFD700, #FF6B35);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: 2px;
+    }
+    #screen-menu p { color: #aaa; font-size: 1rem; }
+
+    .btn {
+      padding: 14px 36px;
+      border: none;
+      border-radius: 30px;
+      font-size: 1.1rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn:hover { transform: scale(1.05); }
+    .btn-primary {
+      background: linear-gradient(135deg, #FFD700, #FF6B35);
+      color: #0a1628;
+      box-shadow: 0 4px 20px rgba(255,215,0,0.4);
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+
+    .difficulty-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .diff-btn {
+      padding: 8px 20px;
+      border-radius: 20px;
+      border: 2px solid transparent;
+      background: rgba(255,255,255,0.08);
+      color: #ccc;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .diff-btn.selected { border-color: #FFD700; color: #FFD700; background: rgba(255,215,0,0.1); }
+
+    /* HUD */
+    #screen-game { gap: 8px; }
+    #hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 560px;
+      padding: 6px 12px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      font-size: 0.85rem;
+    }
+    #hud .score { font-size: 1.5rem; font-weight: bold; }
+    #hud .timer { color: #FFD700; font-weight: bold; font-size: 1rem; }
+    #hud .label { font-size: 0.75rem; color: #888; text-align: center; }
+
+    /* CAMPO */
+    #field-wrap { position: relative; width: 360px; height: 540px; }
+    canvas#field {
+      border-radius: 12px;
+      display: block;
+      box-shadow: 0 0 40px rgba(0,200,100,0.2);
+    }
+
+    /* D-PAD */
+    #dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 52px);
+      grid-template-rows: repeat(3, 52px);
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .dpad-btn {
+      background: rgba(255,255,255,0.12);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 1.4rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .dpad-btn:active { background: rgba(255,215,0,0.35); }
+    .dpad-center { background: transparent; cursor: default; }
+
+    /* BOTÕES DE AÇÃO */
+    #action-row { display: flex; gap: 16px; margin-top: 6px; }
+    .act-btn {
+      width: 64px; height: 64px;
+      border-radius: 50%;
+      border: none;
+      font-weight: bold;
+      font-size: 0.85rem;
+      cursor: pointer;
+      user-select: none;
+    }
+    #btn-shoot {
+      background: linear-gradient(135deg, #FF4444, #FF8800);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(255,80,0,0.5);
+    }
+    #btn-pass {
+      background: linear-gradient(135deg, #4488FF, #00CCFF);
+      color: #fff;
+      box-shadow: 0 0 16px rgba(0,150,255,0.4);
+    }
+    #btn-sprint {
+      background: linear-gradient(135deg, #22CC66, #00FF99);
+      color: #0a1628;
+      box-shadow: 0 0 16px rgba(0,255,100,0.4);
+    }
+
+    /* RESULTADO */
+    #screen-result { gap: 20px; text-align: center; padding: 20px; }
+    #screen-result h2 { font-size: 2.4rem; }
+    .result-score { font-size: 3rem; font-weight: bold; color: #FFD700; }
+    .result-info { color: #aaa; font-size: 0.95rem; }
+
+    /* FLASH GOL */
+    #goal-flash {
+      position: fixed;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%) scale(0);
+      font-size: 3.5rem;
+      font-weight: 900;
+      color: #FFD700;
+      text-shadow: 0 0 30px #FFD700, 0 0 60px #FF6B35;
+      pointer-events: none;
+      transition: transform 0.2s, opacity 0.5s;
+      z-index: 100;
+      opacity: 0;
+    }
+    #goal-flash.show {
+      transform: translate(-50%, -50%) scale(1.2);
+      opacity: 1;
+    }
+
+    /* BARRA DE STAMINA */
+    #stamina-bar-wrap {
+      width: 100%; max-width: 360px;
+      height: 6px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 4px;
+    }
+    #stamina-bar {
+      height: 6px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #00FF99, #22CC66);
+      transition: width 0.3s;
+    }
+  </style>
+</head>
+<body>
+
+<!-- FLASH GOL -->
+<div id="goal-flash">⚽ GOOOL!</div>
+
+<!-- ===== MENU ===== -->
+<div id="screen-menu" class="active">
+  <div style="font-size:4rem">⚽</div>
+  <h1>ZapiaLeague</h1>
+  <p>Marque mais gols que a CPU!</p>
+
+  <div>
+    <div style="color:#aaa;margin-bottom:8px;font-size:0.85rem;">Dificuldade</div>
+    <div class="difficulty-row">
+      <button class="diff-btn selected" data-diff="easy">Fácil</button>
+      <button class="diff-btn" data-diff="medium">Médio</button>
+      <button class="diff-btn" data-diff="hard">Difícil</button>
+    </div>
+  </div>
+
+  <div>
+    <div style="color:#aaa;margin-bottom:8px;font-size:0.85rem;">Tempo de jogo</div>
+    <div class="difficulty-row">
+      <button class="diff-btn selected" data-time="90">90s</button>
+      <button class="diff-btn" data-time="180">3 min</button>
+      <button class="diff-btn" data-time="300">5 min</button>
+    </div>
+  </div>
+
+  <button class="btn btn-primary" id="btn-start">▶ JOGAR</button>
+  <p style="font-size:0.78rem;color:#555;">D-Pad para mover · CHUTE para gol · SPRINT para acelerar</p>
+</div>
+
+<!-- ===== JOGO ===== -->
+<div id="screen-game">
+  <div id="hud">
+    <div style="text-align:center">
+      <div class="label">VOCÊ</div>
+      <div class="score" id="score-player">0</div>
+    </div>
+    <div style="text-align:center">
+      <div class="timer" id="timer-display">90</div>
+      <div class="label">segundos</div>
+    </div>
+    <div style="text-align:center">
+      <div class="label">CPU</div>
+      <div class="score" id="score-cpu">0</div>
+    </div>
+  </div>
+
+  <div id="stamina-bar-wrap">
+    <div id="stamina-bar" style="width:100%"></div>
+  </div>
+
+  <div id="field-wrap">
+    <canvas id="field" width="360" height="540"></canvas>
+  </div>
+
+  <div id="dpad">
+    <button class="dpad-btn" data-dir="ul">↖</button>
+    <button class="dpad-btn" data-dir="up">↑</button>
+    <button class="dpad-btn" data-dir="ur">↗</button>
+    <button class="dpad-btn" data-dir="left">←</button>
+    <div class="dpad-btn dpad-center"></div>
+    <button class="dpad-btn" data-dir="right">→</button>
+    <button class="dpad-btn" data-dir="dl">↙</button>
+    <button class="dpad-btn" data-dir="down">↓</button>
+    <button class="dpad-btn" data-dir="dr">↘</button>
+  </div>
+
+  <div id="action-row">
+    <button class="act-btn" id="btn-pass">PASSE</button>
+    <button class="act-btn" id="btn-shoot">CHUTE</button>
+    <button class="act-btn" id="btn-sprint">SPRINT</button>
+  </div>
+</div>
+
+<!-- ===== RESULTADO ===== -->
+<div id="screen-result">
+  <div style="font-size:3rem" id="result-emoji">🏆</div>
+  <h2 id="result-title">VITÓRIA!</h2>
+  <div class="result-score" id="result-score">3 - 1</div>
+  <div class="result-info" id="result-info">Você foi incrível!</div>
+  <button class="btn btn-primary" id="btn-rematch">↺ REVANCHE</button>
+  <button class="btn btn-secondary" id="btn-menu">← Menu</button>
+</div>
+
+<script>
+const canvas = document.getElementById('field');
+const ctx = canvas.getContext('2d');
+const W = canvas.width, H = canvas.height;
+
+// Config
+let difficulty = 'easy', gameTime = 90;
+let timerLeft, scorePlayer, scoreCPU;
+let gameRunning = false;
+let timerInterval = null, animFrame = null;
+
+// Geometria do campo
+const GOAL_W = 90, GOAL_H = 16;
+const GOAL_X = (W - GOAL_W) / 2;
+const TOP_GOAL_Y = 4, BOT_GOAL_Y = H - 4 - GOAL_H;
+const PLAYER_R = 14, BALL_R = 8, CPU_R = 13;
+
+let ball, player, cpuPlayers, heldBy;
+
+function initEntities() {
+  player = { x: W/2, y: H*0.72, vx:0, vy:0, speed:3.2, stamina:1, color:'#FFD700', border:'#FF6B35' };
+  ball   = { x: W/2, y: H/2, vx:0, vy:0, spin:0 };
+  heldBy = null;
+  const spd = { easy:1.4, medium:2.0, hard:2.7 }[difficulty];
+  cpuPlayers = [
+    { x:W/2, y:TOP_GOAL_Y+GOAL_H+20, vx:0, vy:0, speed:spd*0.9, role:'gk', color:'#FF4466', border:'#CC0033' },
+    { x:W/3, y:H*0.28, vx:0, vy:0, speed:spd, role:'def', color:'#FF4466', border:'#CC0033' },
+    { x:W*2/3, y:H*0.28, vx:0, vy:0, speed:spd, role:'def', color:'#FF4466', border:'#CC0033' },
+  ];
+}
+
+// Controles
+const keysDown = {};
+let shootPressed = false, passPressed = false, sprintHeld = false;
+
+document.addEventListener('keydown', e => {
+  keysDown[e.key] = true;
+  if (e.key === ' ' || e.key.toLowerCase() === 'z') shootPressed = true;
+  if (e.key.toLowerCase() === 'x') passPressed = true;
+  if (e.key === 'Shift') sprintHeld = true;
+});
+document.addEventListener('keyup', e => {
+  delete keysDown[e.key];
+  if (e.key === 'Shift') sprintHeld = false;
+});
+
+document.querySelectorAll('.dpad-btn[data-dir]').forEach(btn => {
+  const on  = e => { e.preventDefault(); keysDown[btn.dataset.dir] = true; };
+  const off = e => { e.preventDefault(); delete keysDown[btn.dataset.dir]; };
+  btn.addEventListener('touchstart', on,  {passive:false});
+  btn.addEventListener('touchend',   off, {passive:false});
+  btn.addEventListener('mousedown',  on);
+  btn.addEventListener('mouseup',    off);
+  btn.addEventListener('mouseleave', off);
+});
+
+document.getElementById('btn-shoot').addEventListener('click',     () => shootPressed = true);
+document.getElementById('btn-pass').addEventListener('click',      () => passPressed  = true);
+document.getElementById('btn-sprint').addEventListener('mousedown',  () => sprintHeld = true);
+document.getElementById('btn-sprint').addEventListener('mouseup',    () => sprintHeld = false);
+document.getElementById('btn-sprint').addEventListener('touchstart', e => { e.preventDefault(); sprintHeld = true;  }, {passive:false});
+document.getElementById('btn-sprint').addEventListener('touchend',   e => { e.preventDefault(); sprintHeld = false; }, {passive:false});
+
+// Seleção de dificuldade e tempo
+document.querySelectorAll('[data-diff]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-diff]').forEach(x => x.classList.remove('selected'));
+  b.classList.add('selected'); difficulty = b.dataset.diff;
+}));
+document.querySelectorAll('[data-time]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-time]').forEach(x => x.classList.remove('selected'));
+  b.classList.add('selected'); gameTime = parseInt(b.dataset.time);
+}));
+
+document.getElementById('btn-start').addEventListener('click', startGame);
+document.getElementById('btn-rematch').addEventListener('click', startGame);
+document.getElementById('btn-menu').addEventListener('click', () => showScreen('menu'));
+
+// Flash GOL
+function showGoalFlash(txt) {
+  const el = document.getElementById('goal-flash');
+  el.textContent = txt;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 1200);
+}
+
+function showScreen(name) {
+  ['screen-menu','screen-game','screen-result'].forEach(id =>
+    document.getElementById(id).classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+}
+
+function startGame() {
+  scorePlayer = 0; scoreCPU = 0;
+  timerLeft = gameTime;
+  updateHUD();
+  initEntities();
+  showScreen('game');
+  gameRunning = true;
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    if (!gameRunning) return;
+    timerLeft--;
+    updateHUD();
+    if (timerLeft <= 0) endGame();
+  }, 1000);
+  cancelAnimationFrame(animFrame);
+  loop();
+}
+
+function updateHUD() {
+  document.getElementById('score-player').textContent = scorePlayer;
+  document.getElementById('score-cpu').textContent    = scoreCPU;
+  document.getElementById('timer-display').textContent = timerLeft;
+}
+
+function kickoff(scoredBy) {
+  ball.x = W/2; ball.y = H/2; ball.vx = 0; ball.vy = 0;
+  heldBy = null;
+  player.x = W/2; player.y = scoredBy === 'player' ? H*0.72 : H*0.55;
+  player.vx = 0; player.vy = 0;
+  cpuPlayers[0].x = W/2;   cpuPlayers[0].y = TOP_GOAL_Y+GOAL_H+20;
+  cpuPlayers[1].x = W/3;   cpuPlayers[1].y = H*0.28;
+  cpuPlayers[2].x = W*2/3; cpuPlayers[2].y = H*0.28;
+}
+
+function loop() {
+  if (!gameRunning) return;
+  update(); draw();
+  animFrame = requestAnimationFrame(loop);
+}
+
+// Helpers
+const dist  = (a,b) => Math.hypot(a.x-b.x, a.y-b.y);
+const norm  = (vx,vy) => { const d=Math.hypot(vx,vy); return d>0?[vx/d,vy/d]:[0,0]; };
+const clamp = (v,lo,hi) => Math.max(lo, Math.min(hi, v));
+
+function update() {
+  // Stamina
+  const moving = keysDown['up']||keysDown['down']||keysDown['left']||keysDown['right']
+               ||keysDown['ul']||keysDown['ur']||keysDown['dl']||keysDown['dr'];
+  if (sprintHeld && moving) player.stamina = Math.max(0, player.stamina - 0.004);
+  else                      player.stamina = Math.min(1, player.stamina + 0.002);
+  document.getElementById('stamina-bar').style.width = (player.stamina*100)+'%';
+
+  // Movimento do jogador
+  let pdx=0, pdy=0;
+  if (keysDown['up']   ||keysDown['ul']||keysDown['ur']) pdy=-1;
+  if (keysDown['down'] ||keysDown['dl']||keysDown['dr']) pdy= 1;
+  if (keysDown['left'] ||keysDown['ul']||keysDown['dl']) pdx=-1;
+  if (keysDown['right']||keysDown['ur']||keysDown['dr']) pdx= 1;
+
+  const spd = player.speed * (sprintHeld && player.stamina>0.05 ? 1.7 : 1);
+  if (pdx!==0||pdy!==0) { const [nx,ny]=norm(pdx,pdy); player.vx=nx*spd; player.vy=ny*spd; }
+  else { player.vx*=0.7; player.vy*=0.7; }
+  player.x = clamp(player.x+player.vx, PLAYER_R, W-PLAYER_R);
+  player.y = clamp(player.y+player.vy, PLAYER_R, H-PLAYER_R);
+
+  // Física da bola
+  if (heldBy==='player') {
+    ball.x = player.x + player.vx*0.5;
+    ball.y = player.y + player.vy*0.5;
+    ball.vx = 0; ball.vy = 0;
+  } else if (heldBy && heldBy.startsWith('cpu')) {
+    const c = cpuPlayers[parseInt(heldBy.split('_')[1])];
+    ball.x=c.x; ball.y=c.y; ball.vx=c.vx; ball.vy=c.vy;
+  } else {
+    ball.x+=ball.vx; ball.y+=ball.vy;
+    ball.vx*=0.96; ball.vy*=0.96;
+    if (ball.x<BALL_R)    { ball.x=BALL_R;   ball.vx= Math.abs(ball.vx)*0.7; }
+    if (ball.x>W-BALL_R)  { ball.x=W-BALL_R; ball.vx=-Math.abs(ball.vx)*0.7; }
+    if (ball.y<BALL_R)    { ball.y=BALL_R;   ball.vy= Math.abs(ball.vy)*0.7; }
+    if (ball.y>H-BALL_R)  { ball.y=H-BALL_R; ball.vy=-Math.abs(ball.vy)*0.7; }
+  }
+
+  // Chute
+  if (shootPressed) {
+    shootPressed = false;
+    if (heldBy==='player') {
+      const [nx,ny] = norm(W/2-player.x, TOP_GOAL_Y-player.y);
+      const power   = 8 + player.stamina*4;
+      ball.vx = nx*power + (Math.random()-0.5)*1.5;
+      ball.vy = ny*power + (Math.random()-0.5)*0.8;
+      heldBy = null;
+    }
+  }
+
+  // Passe
+  if (passPressed) {
+    passPressed = false;
+    if (heldBy==='player') { ball.vx=(Math.random()-0.5)*3; ball.vy=-5; heldBy=null; }
+  }
+
+  // Pega bola solta
+  if (heldBy===null && dist(player,ball)<PLAYER_R+BALL_R) heldBy='player';
+
+  // IA da CPU
+  updateCPU();
+  checkGoals();
+}
+
+function updateCPU() {
+  const cfg = {
+    easy:   {shootRange:160, shootChance:0.012, reaction:0.25},
+    medium: {shootRange:210, shootChance:0.025, reaction:0.40},
+    hard:   {shootRange:260, shootChance:0.045, reaction:0.60},
+  }[difficulty];
+
+  cpuPlayers.forEach((c,i) => {
+    const key = 'cpu_'+i;
+    if (heldBy===key) {
+      if (dist(c,{x:W/2,y:BOT_GOAL_Y})<cfg.shootRange && Math.random()<cfg.shootChance) {
+        const aim = {x:W/2+(Math.random()-0.5)*GOAL_W*0.7, y:BOT_GOAL_Y+GOAL_H/2};
+        const [nx,ny] = norm(aim.x-c.x, aim.y-c.y);
+        ball.vx=nx*(7+Math.random()*3)+(Math.random()-0.5)*1.5;
+        ball.vy=ny*(7+Math.random()*3)+(Math.random()-0.5)*0.8;
+        heldBy=null;
+      } else {
+        const [nx,ny] = norm(W/2-c.x, BOT_GOAL_Y-40-c.y);
+        c.vx=nx*c.speed; c.vy=ny*c.speed;
+        c.x=clamp(c.x+c.vx,CPU_R,W-CPU_R);
+        c.y=clamp(c.y+c.vy,CPU_R,H-CPU_R);
+      }
+    } else {
+      if (c.role==='gk') {
+        c.vx=(clamp(ball.x,GOAL_X+15,GOAL_X+GOAL_W-15)-c.x)*0.12;
+        c.vy=(TOP_GOAL_Y+GOAL_H+24-c.y)*0.12;
+      } else if (ball.y<H*0.5) {
+        const [nx,ny] = norm(ball.x-c.x, ball.y-c.y);
+        c.vx=nx*c.speed*cfg.reaction; c.vy=ny*c.speed*cfg.reaction;
+      } else { c.vx*=0.7; c.vy*=0.7; }
+      c.x=clamp(c.x+(c.vx||0),CPU_R,W-CPU_R);
+      c.y=clamp(c.y+(c.vy||0),CPU_R,H-CPU_R);
+      // Roubar bola
+      if (heldBy==='player' && dist(c,player)<PLAYER_R+CPU_R+4 && Math.random()<cfg.reaction*0.25) {
+        heldBy=key; ball.x=c.x; ball.y=c.y; ball.vx=0; ball.vy=0;
+      }
+      if (heldBy===null && dist(c,ball)<CPU_R+BALL_R) heldBy=key;
+    }
+  });
+}
+
+function checkGoals() {
+  // Você marca (gol no topo)
+  if (ball.y-BALL_R<=TOP_GOAL_Y+GOAL_H && ball.x>=GOAL_X && ball.x<=GOAL_X+GOAL_W && ball.vy<0) {
+    scorePlayer++; updateHUD(); showGoalFlash('⚽ GOOOL!');
+    gameRunning=false;
+    setTimeout(()=>kickoff('player'),1300);
+    setTimeout(()=>{ if(timerLeft>0) gameRunning=true; },1350);
+  }
+  // CPU marca (gol no fundo)
+  if (ball.y+BALL_R>=BOT_GOAL_Y && ball.x>=GOAL_X && ball.x<=GOAL_X+GOAL_W && ball.vy>0) {
+    scoreCPU++; updateHUD(); showGoalFlash('😤 Gol da CPU!');
+    gameRunning=false;
+    setTimeout(()=>kickoff('cpu'),1300);
+    setTimeout(()=>{ if(timerLeft>0) gameRunning=true; },1350);
+  }
+}
+
+function endGame() {
+  gameRunning=false; clearInterval(timerInterval); cancelAnimationFrame(animFrame);
+  document.getElementById('result-score').textContent = scorePlayer+' - '+scoreCPU;
+  let title, emoji, info;
+  if      (scorePlayer>scoreCPU) { title='VITÓRIA! 🏆'; emoji='🥇'; info=scorePlayer-scoreCPU>=3?'Que goleada!':'Partida disputada!'; }
+  else if (scorePlayer<scoreCPU) { title='DERROTA 😔';  emoji='😤'; info='Revanche?'; }
+  else                           { title='EMPATE 🤝';   emoji='🤝'; info='Partida equilibrada!'; }
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-emoji').textContent = emoji;
+  document.getElementById('result-info').textContent  = info;
+  showScreen('result');
+}
+
+// Desenho
+function draw() {
+  ctx.clearRect(0,0,W,H);
+  // Grama
+  const grad = ctx.createLinearGradient(0,0,0,H);
+  grad.addColorStop(0,'#1a7a3a'); grad.addColorStop(0.5,'#1e8a40'); grad.addColorStop(1,'#1a7a3a');
+  ctx.fillStyle=grad; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<8;i++){
+    ctx.fillStyle=i%2===0?'rgba(0,0,0,0.04)':'rgba(255,255,255,0.03)';
+    ctx.fillRect(0,i*(H/8),W,H/8);
+  }
+  // Linhas do campo
+  ctx.strokeStyle='rgba(255,255,255,0.6)'; ctx.lineWidth=2;
+  ctx.strokeRect(20,20,W-40,H-40);
+  ctx.beginPath(); ctx.moveTo(20,H/2); ctx.lineTo(W-20,H/2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2,H/2,50,0,Math.PI*2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W/2,H/2,3,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.fill();
+  ctx.strokeRect((W-140)/2,20,140,60); ctx.strokeRect((W-140)/2,H-80,140,60);
+  ctx.strokeRect((W-80)/2,20,80,28);   ctx.strokeRect((W-80)/2,H-48,80,28);
+  [[20,20],[W-20,20],[20,H-20],[W-20,H-20]].forEach(([cx,cy])=>{
+    ctx.beginPath(); ctx.arc(cx,cy,12,0,Math.PI*2); ctx.stroke();
+  });
+  // Gols
+  drawGoal(GOAL_X,TOP_GOAL_Y,GOAL_W,GOAL_H,'#FF4466');
+  drawGoal(GOAL_X,BOT_GOAL_Y,GOAL_W,GOAL_H,'#FFD700');
+  // Joga
